@@ -1,0 +1,2 @@
+CREATE LOGIN woot 
+WITH PASSWORD = 'Secret555';
