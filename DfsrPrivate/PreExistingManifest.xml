@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PreExistingManifest>
+<Resource><Path>\\.\C:\DFSRoots\share3\code.txt</Path><Uid>{79ACB6C6-946E-4924-B4C7-C94C10FB7504}-v50</Uid><Gvsn>{79ACB6C6-946E-4924-B4C7-C94C10FB7504}-v50</Gvsn><PartnerGuid>{00000000-0000-0000-0000-000000000000}</PartnerGuid><Attributes>20</Attributes><NewName>code-{79ACB6C6-946E-4924-B4C7-C94C10FB7504}-v50.txt</NewName><Time>GMT 2025:4:16-8:31:26</Time><Type><FileNotExistOnPartner/></Type><Files>1</Files><Size>4279</Size></Resource>
+</PreExistingManifest>
