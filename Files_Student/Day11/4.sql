@@ -1,0 +1,12 @@
+USE FileImportDB
+GO
+
+UPDATE EXAM
+SET ExamXML = (SELECT A.Col1
+FROM OPENROWSET(
+	BULK 'C:\XMLTest.txt',
+	SINGLE_BLOB) AS A(Col1))
+WHERE ExamID=1
+GO
+
+SELECT * FROM dbo.Exam

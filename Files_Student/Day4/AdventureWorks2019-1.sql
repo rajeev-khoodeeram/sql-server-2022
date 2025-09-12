@@ -1,0 +1,4 @@
+USE AdventureWorks2016
+GO
+SELECT * FROM Person.Address
+TABLESAMPLE(10 PERCENT)

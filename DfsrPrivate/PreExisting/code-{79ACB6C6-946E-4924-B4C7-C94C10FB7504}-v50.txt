@@ -1,0 +1,108 @@
+mkdir C:\mount
+dism /mount-wim /wimfile:"D:\WDS\Boot\x64\Images\boot.wim" /index:2 /mountdir:C:\mount
+
+# Inject Intel network drivers
+dism /image:C:\mount /add-driver /driver:"C:\Drivers\Intel\PRO1000" /recurse
+
+# Optional: inject storage/SATA drivers if available
+# dism /image:C:\mount /add-driver /driver:"C:\Drivers\SATA" /recurse
+
+dism /unmount-wim /mountdir:C:\mount /commit
+
+
+netsh advfirewall firewall set rule group="Windows Management Instrumentation (WMI)" new enable=yes
+netsh advfirewall firewall set rule group="Remote Administration" new enable=yes
+
+
+Get-DnsServerZone -Name "yourname.net" | Select-Object ZoneType, IsDsIntegrated, DynamicUpdate
+
+Enable-NetFirewallRule -DisplayGroup "Remote Access"
+Enable-NetFirewallRule -DisplayGroup "Routing and Remote Access"
+
+New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\PolicyAgent" -Name "AssumeUDPEncapsulationContextOnSendRule" -Value 2 -PropertyType DWord -Force
+
+
+Restart-Service PolicyAgent
+
+
+Enable-NetFirewallRule -DisplayName "Routing and Remote Access (PPTP-In)"
+Enable-NetFirewallRule -DisplayName "Routing and Remote Access (GRE-In)"
+Enable-NetFirewallRule -DisplayGroup "Routing and Remote Access"
+
+
+Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled False
+Test-NetConnection -ComputerName 192.168.255.1 -Port 1723
+
+New-NetFirewallRule -DisplayName "Allow PPTP (TCP 1723)" -Direction Inbound -Protocol TCP -LocalPort 1723 -Action Allow
+
+netsh ras set wanports protocol=l2tp number=20
+
+New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\RemoteAccess\Policy" `
+  -Name "IpSecPsk" -PropertyType String -Value "YourSharedSecretHere" -Force
+
+netstat -an | findstr :1701
+
+
+Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\RemoteAccess\Parameters\Account" | Select-Object *
+
+
+New-Item -Path "HKLM:\SYSTEM\CurrentControlSet\Services\RemoteAccess\Parameters\Account" -Force
+
+Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\RemoteAccess\Parameters\Account" -Name "EnableAuth" -Value 1
+Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\RemoteAccess\Parameters\Account" -Name "ServerName" -Value "127.0.0.1"  # Replace with your NPS IP
+Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\RemoteAccess\Parameters\Account" -Name "AuthenticationPort" -Value 1812
+
+
+Install-WindowsFeature RemoteAccess -IncludeManagementTools
+Install-WindowsFeature NPAS -IncludeManagementTools
+
+Install-WindowsFeature FS-DFS-Namespace -IncludeManagementTools
+
+
+
+#PART 10
+New-Item -Path "C:\DFSRoots\share1" -ItemType Directory
+New-Item -Path "C:\DFSRoots\share2" -ItemType Directory
+New-Item -Path "C:\DFSRoots\share3" -ItemType Directory
+
+New-SmbShare -Name "share1" -Path "C:\DFSRoots\share1" -FullAccess "Everyone"
+New-SmbShare -Name "share2" -Path "C:\DFSRoots\share2" -FullAccess "Everyone"
+New-SmbShare -Name "share3" -Path "C:\DFSRoots\share3" -FullAccess "Everyone"
+
+Part 2
+
+$domain = (Get-ADDomain).DNSRoot
+$namespacePath = "\\$domain\warehouse"
+
+New-DfsnRoot -TargetPath "\\Server1\warehouse" -Type DomainV2 -Path $namespacePath
+
+New-DfsnFolder -Path "$namespacePath\share1" -TargetPath "\\Server1\share1"
+New-DfsnFolder -Path "$namespacePath\share2" -TargetPath "\\Server1\share2"
+
+# Add both targets for share3
+New-DfsnFolder -Path "$namespacePath\share3" -TargetPath "\\Server1\share3"
+New-DfsnFolderTarget -Path "$namespacePath\share3" -TargetPath "\\Server2\share3"
+
+
+Part 3
+# Create replication group
+New-DfsReplicationGroup -GroupName "RG_Share3"
+
+# Add the two members
+Add-DfsrMember -GroupName "RG_Share3" -ComputerName "Server1"
+Add-DfsrMember -GroupName "RG_Share3" -ComputerName "Server2"
+
+# Create the folder to replicate
+New-DfsrReplicatedFolder -GroupName "RG_Share3" -FolderName "share3"
+
+# Add the connections
+Add-DfsrConnection -GroupName "RG_Share3" -SourceComputerName "Server1" -DestinationComputerName "Server2"
+Add-DfsrConnection -GroupName "RG_Share3" -SourceComputerName "Server2" -DestinationComputerName "Server1"
+
+# Link shared folders to replication group
+Set-DfsrMembership -GroupName "RG_Share3" -FolderName "share3" -ContentPath "C:\DFSRoots\share3" -ComputerName "Server1"
+Set-DfsrMembership -GroupName "RG_Share3" -FolderName "share3" -ContentPath "C:\DFSRoots\share3" -ComputerName "Server2"
+
+
+
+
